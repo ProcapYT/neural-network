@@ -25,7 +25,7 @@ $$
 
 ## Requerimientos
 
-- [node.js](https://nodejs.org/en)
+- [node.js](https://nodejs.org/en) 20.x.x o mayor
 - npm (normalmente instalado automáticamente con nodejs)
 
 ## Instalación
