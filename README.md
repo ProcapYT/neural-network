@@ -1,0 +1,99 @@
+# Redes neuronales desde cero
+
+En este proyecto se construyen redes neuronales desde cero sin el uso de ninguna librería externa, el proyecto está hecho con typescript, es decir, javascript con tipos.
+
+## Funcionamiento
+
+Una red neuronal tiene tres tipos de neuronas, las de entrada (input) que son las primeras y a las que se le da la información, las de salida (output) que son las últimas y en las que sale el resultado y las del medio que son opcionales y se llaman capas ocultas (hidden layers).
+
+Cada neurona está conectada a todas las neuronas de la siguiente capa, cada neurona tiene un número, en este proyecto se llama `value`, es el número que se encuentra en la neurona en ese momento y otro que se llama `bias`, las de input siempre lo van a tener en 0.
+
+Cada conexión tiene un valor que se llama `weight` o peso, este determina la "importancia" de esa conexión, si esta neurona no tiene mucha relación con otra, el peso de la conexión entre las dos será muy bajo.
+
+Los valores empiezan en las neuronas de input y se multiplican por los pesos de las conexiones para llegar a la siguiente capa, una vez todas las neuronas de la siguiente capa hayan recivido sus valores (lo normal es que cada neurona reciva varios valores, uno por cada neurona de la anterior capa) se suman y se le añade el `bias` de la neurona en la que están y por último se aplica una función de activación, con esos nuevos valores se pasa a la siguiente capa hasta que se llegue a la última, las neuronas de output tendrán los resultados.
+
+La fórmula para una neurona sería:
+
+$$
+z = f(\sum_{i=1}^{n} w_i x_i + b)
+$$
+
+- f -> Función de activación
+- w -> Peso de la anterior conexión
+- x -> El valor de la anterior neurona
+- b -> Bias de la neurona
+
+## Requerimientos
+
+- [node.js](https://nodejs.org/en)
+- npm (normalmente instalado automáticamente con nodejs)
+
+## Instalación
+
+Cuando se haya clonado el repositorio se deberán instalar las librerías para poder usar typescript con:
+
+```bash
+npm i
+```
+o
+```bash
+npm install
+```
+
+## Uso
+
+### Testing
+```bash
+npm test
+```
+Compila el archivo `test/network.test.ts` de typescript a javascript y lo ejecuta, este archivo construye manualmente una red neuronal y la usa, simplemente para testear que los valores que da la red son correctos
+
+## Código
+
+La base del código está en `src/network.ts`, este tiene 3 clases `Neuron`, `Connection` y `NeuralNetwork`.
+
+### Neuron
+
+Esta clase representa una sola neurona, cada neurona tiene estos valores:
+```js
+connections: Array<Connection>;
+backConnections: Array<Connection>;
+bias: number;
+activationFunction: ActivationFunction;
+neuronType: NeuronType;
+value: number = 0;
+```
+`connections` son las conexiones con las neuronas de la siguiente capa, `backConnections` son las conexiones con las neuronas de la capa anterior, `neuronType` dice a que tipo de capa pertenece esta neurona (`hidden`, `input` o `output`) y `value` dice que valor hay ahora mismo en esta neurona.
+
+Las clase también tiene varias funciones: 
+- `activate` añade el bias y aplica la función de activación.
+- `getActivationDerivative` ejecuta la derivada de la función de activación de la neurona con el valor que se le pase (esto solo se usa en el backpropagation).
+- `propagate` coge el valor de esta neurona y se lo pasa a todas las siguientes neuronas ya multiplicado por el peso de la conexión (usa `connections`).
+- `calculate` calcula el valor de esta neurona con todas las anteriores (usa `backConnections`).
+- `free` libera el valor que hay ahora mismo en la neurona para que se pueda volver a usar más tarde.
+
+### Connection
+
+Esta clase es muy simple, solamente representa la conexión entre dos neuronas, de la que viene `fromNeuron`, a la que va `toNeuron` y el peso `weight`.
+
+### NeuralNetwork
+
+Esta clase es una combinación de las dos anteriores, es la estructura de todas las neuronas conectadas entre sí, solo tiene un valor `layers`, es una lista de dos dimensiones con las neuronas, se vería así en una red con 3 neuronas de input, 5 hidden y 2 de output:
+
+```
+[[x1, x2, x3],
+[h1, h2, h3, h4, h5],
+[y1, y2]]
+```
+
+Las funciones de esta clase son:
+- `predict` coge los valores de entrada se se ponen en las neuronas de input, ejecuta toda la red con ellos y devuelve los valores que están en el output.
+- `build` crea una nueva red neuronal (sin entrenar) con una función de activación que se va a usar en todas las neuronas (excepto las de input) y la estructura con el formato de:
+```
+[3,     5, 2, 3,    9]
+ ↑         ↑        ↑
+número   números  número
+input    hidden   output
+       (opcional)
+```
+El primer y último número siempre serán input y output respectivamente.

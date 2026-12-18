@@ -1,0 +1,12 @@
+{
+  "name": "neural-network",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "tsc -p tsconfig.test.json && node test_dist/test/network.test.js"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}
