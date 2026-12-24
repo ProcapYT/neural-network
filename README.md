@@ -23,6 +23,40 @@ $$
 - x -> El valor de la anterior neurona
 - b -> Bias de la neurona
 
+## Entrenamiento
+
+Para entrenar la red neuronal se usa un algoritmo que se llama `backPropagation`.
+
+1. Predice las salidas con la red neuronal que hay ahora mismo usando la función `predict`.
+2. Calcula la pérdida (`loss`) con esta fórmula:
+$$
+L = \frac{1}{2}\sum_{i=1}^{n}(t_i - y_i)^2
+$$
+3. Se calculan los `delta` de las neuronas de output:
+$$
+\delta = (y - t) \cdot f'(z)
+$$
+4. Se calculan los bias de las neuronas de output:
+$$
+b_{new} = b_{old} - \eta \cdot \delta
+$$
+4. Se calculan los gradientes de todas las conexiones conectadas a las neuronas de output multiplicando el delta por el valor de la neurona de la que viene la conexión, es decir, la capa anterior:
+$$
+gradient = \delta \cdot z_{from}
+$$
+5. Se calculan los deltas de todas las neuronas hidden con una fórmula un poco distinta a la de las de output, se calcula el error como la suma de todas las multiplicaciones del peso por el valor de la siguiente neurona de cada conexión:
+$$
+E = \sum_{i=1}^{n}w_i \cdot \delta_{to_i}
+$$
+$$
+\delta = E \cdot f'(z)
+$$
+6. Se calcula el bias de las neuronas hidden y los gradientes de las conextiones con las mismas fórmulas que las de output.
+7. Se actualizan los pesos de todas las conexiones:
+$$
+\omega_{new} = \omega_{old} - \eta \cdot gradient
+$$
+
 ## Requerimientos
 
 - [node.js](https://nodejs.org/en) 20.x.x o mayor
@@ -44,9 +78,14 @@ npm install
 
 ### Testing
 ```bash
-npm test
+npm run test:network
 ```
 Compila el archivo `test/network.test.ts` de typescript a javascript y lo ejecuta, este archivo construye manualmente una red neuronal y la usa, simplemente para testear que los valores que da la red son correctos
+
+```bash
+npm run test:training
+```
+Compila `test/train.test.ts` y lo ejecuta, en este caso se construye la red neuronal con la función `build` que se explica más adelante y se entrena con las entradas `[1, 1]` y las salidas `[0, 1]` y la función de activación `sigmoid`, con 100 pasadas la pérdida suele ser de alrededor de 0.0025.
 
 ## Código
 
@@ -62,10 +101,17 @@ bias: number;
 activationFunction: ActivationFunction;
 neuronType: NeuronType;
 value: number = 0;
+input: number = 0;
+delta: number = 0;
 ```
-`connections` son las conexiones con las neuronas de la siguiente capa, `backConnections` son las conexiones con las neuronas de la capa anterior, `neuronType` dice a que tipo de capa pertenece esta neurona (`hidden`, `input` o `output`) y `value` dice que valor hay ahora mismo en esta neurona.
+- `connections` son las conexiones con las neuronas de la siguiente capa.
+- `backConnections` son las conexiones con las neuronas de la capa anterior.
+- `neuronType` dice a que tipo de capa pertenece esta neurona (`hidden`, `input` o `output`).
+- `value` dice que valor hay ahora mismo en esta neurona.
+- `input` es muy parecido al value, es el valor pero antes de activar la neurona.
+- `delta` dice cuánto afecta el valor de esta neurona al output.
 
-Las clase también tiene varias funciones: 
+La clase también tiene varias funciones: 
 - `activate` añade el bias y aplica la función de activación.
 - `getActivationDerivative` ejecuta la derivada de la función de activación de la neurona con el valor que se le pase (esto solo se usa en el backpropagation).
 - `propagate` coge el valor de esta neurona y se lo pasa a todas las siguientes neuronas ya multiplicado por el peso de la conexión (usa `connections`).
@@ -74,7 +120,7 @@ Las clase también tiene varias funciones:
 
 ### Connection
 
-Esta clase es muy simple, solamente representa la conexión entre dos neuronas, de la que viene `fromNeuron`, a la que va `toNeuron` y el peso `weight`.
+Esta clase es muy simple, solamente representa la conexión entre dos neuronas, de la que viene `fromNeuron`, a la que va `toNeuron`, el peso `weight` y la importancia que tiene con el output `gradient`.
 
 ### NeuralNetwork
 
@@ -97,3 +143,5 @@ input    hidden   output
        (opcional)
 ```
 El primer y último número siempre serán input y output respectivamente.
+- `backPropagation` es la función básica que se usa para entrenar la red, se ha explicado ya como funciona.
+- `train` ejecuta la función `backPropagation` muchas veces con todo lo que se le pase para entrenar y devuelve la pérdida después de entrenar.

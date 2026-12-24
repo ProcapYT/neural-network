@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "test": "tsc -p tsconfig.test.json && node test_dist/test/network.test.js"
+    "test:training": "tsc -p tsconfig.test.json && node test_dist/test/train.test.js",
+    "test:network": "tsc -p tsconfig.test.json && node test_dist/test/network.test.js"
   },
   "devDependencies": {
     "tsx": "^4.23.16",

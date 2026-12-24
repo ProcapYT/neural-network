@@ -1,5 +1,6 @@
 export type ActivationFunction = "relu" | "leaky relu" | "elu" | "tanh" | "sigmoid" | "softplus" | "silu" | "softsign" | "none";
 export type NeuronType = "input" | "hidden" | "output";
+export type TrainData = Array<Array<Array<number>>>; // [[inputs, outputs], [inputs, outputs], ...]
 
 export class Neuron {
     connections: Array<Connection>; // Stores the connections forwards (this is the fromNeuron)
@@ -8,6 +9,8 @@ export class Neuron {
     activationFunction: ActivationFunction;
     neuronType: NeuronType;
     value: number = 0;
+    input: number = 0; // Pre activation value
+    delta: number = 0; // Shows how much this neuron affects the output
 
     constructor(connections: Array<Connection>, backConnections: Array<Connection>, bias: number, activationFunction: ActivationFunction, neuronType: NeuronType) {
         this.connections = connections;
@@ -20,6 +23,7 @@ export class Neuron {
     // Adds the bias and applies the activation funcion
     activate() {
         this.value += this.bias;
+        this.input = this.value;
 
         switch (this.activationFunction) {
             case "relu":
@@ -87,11 +91,15 @@ export class Neuron {
         }
     }
 
-    // Calculates the value in the current neuron from the previous ones (still necessary to activate the neuron after)
+    // Calculates the value in the current neuron from the previous ones
     calculate() {
+        this.free();
+
         for (const conn of this.backConnections) {
             this.value += conn.fromNeuron.value * conn.weight;
         }
+
+        this.activate();
     }
 
     // Frees the stored value in this neuron
@@ -104,6 +112,7 @@ export class Connection {
     weight: number;
     fromNeuron: Neuron;
     toNeuron: Neuron;
+    gradient: number = 0; // Shows how important this connection is to the output
 
     constructor(weight: number, fromNeuron: Neuron, toNeuron: Neuron) {
         this.weight = weight;
@@ -138,7 +147,6 @@ export class NeuralNetwork {
 
         for (let i = 0; i < inputs.length; i++) {
             inputNeurons[i].value = inputs[i];
-            inputNeurons[i].propagate();
         }
 
         let lastNeuron: Neuron = inputNeurons[0];
@@ -146,13 +154,7 @@ export class NeuralNetwork {
         while (lastNeuron.neuronType != "output") {
             for (let i = 0; i < lastNeuron.connections.length; i++) {
                 const neuron = lastNeuron.connections[i].toNeuron;
-                neuron.activate();
-                neuron.propagate();
-
-                // Only free neurons in hidden layers
-                if (neuron.neuronType == "hidden") {
-                    neuron.free();
-                }
+                neuron.calculate();
             }
 
             lastNeuron = lastNeuron.connections[0].toNeuron; // go to next layer
@@ -160,11 +162,107 @@ export class NeuralNetwork {
 
         const outputs: Array<number> = [];
         for (let i = 0; i < outputNeurons.length; i++) {
+            outputNeurons[i].calculate();
             outputs.push(outputNeurons[i].value);
-            outputNeurons[i].free();
         }
 
         return outputs;
+    }
+
+    // Base training algorithm
+    backPropagation(inputs: Array<number>, targetOutputs: Array<number>, learningRate: number = 0.1) {
+        const inputNeurons = this.layers[0];
+        const outputNeurons = this.layers[this.layers.length - 1];
+
+        if (inputNeurons.length != inputs.length) {
+            throw new Error(`[Back Propagation] input length must be the same as input neuron length, got ${inputs.length}, expected ${inputNeurons.length}`);
+        }
+
+        if (outputNeurons.length != targetOutputs.length) {
+            throw new Error(`[Back Propagation] target output length must be the same as output neuron length, got ${targetOutputs.length}, expected ${outputNeurons.length}`);
+        }
+
+        this.predict(...inputs);
+
+        let loss = 0;
+
+        // Output neurons work a bit differently than hidden, update deltas and biases before
+        for (let i = 0; i < outputNeurons.length; i++) {
+            const neuron = outputNeurons[i];
+            const predicted = neuron.value;
+            const target = targetOutputs[i];
+            loss += (target - predicted) ** 2;
+
+            neuron.delta = (predicted - target) * neuron.getActivationDerivative(neuron.input);
+            neuron.bias -= learningRate * neuron.delta;
+
+            for (let j = 0; j < neuron.backConnections.length; j++) {
+                const conn = neuron.backConnections[j];
+                conn.gradient = neuron.delta * conn.fromNeuron.value;
+            }
+        }
+
+        loss *= 0.5;
+
+        // Only hidden layers, skipping input and output, update deltas and biases as well
+        for (let i = this.layers.length - 2; i >= 1; i--) {
+            const hiddenLayer = this.layers[i];
+
+            for (let j = 0; j < hiddenLayer.length; j++) {
+                const neuron = hiddenLayer[j];
+                let error = 0;
+
+                for (let k = 0; k < neuron.connections.length; k++) {
+                    const conn = neuron.connections[k];
+                    error += conn.weight * conn.toNeuron.delta;
+                }
+
+                neuron.delta = error * neuron.getActivationDerivative(neuron.input);
+                neuron.bias -= learningRate * neuron.delta;
+
+                for (let k = 0; k < neuron.backConnections.length; k++) {
+                    const conn = neuron.backConnections[k];
+                    conn.gradient = neuron.delta * conn.fromNeuron.value;
+                }
+            }
+        }
+
+        // Update weights of all connections
+        for (let i = 0; i < this.layers.length; i++) {
+            const layer = this.layers[i];
+
+            for (let j = 0; j < layer.length; j++) {
+                const neuron = layer[j];
+
+                for (let k = 0; k < neuron.connections.length; k++) {
+                    const conn = neuron.connections[k];
+                    conn.weight -= learningRate * conn.gradient;
+                }
+            }
+        }
+
+        return loss;
+    }
+
+    train(trainData: TrainData, epochs: number, learningRate: number = 0.1) {
+        let lastLoss = 0;
+
+        for (let i = 0; i < epochs; i++) {
+            let epochLoss = 0;
+
+            for (let j = 0; j < trainData.length; j++) {
+                const loss = this.backPropagation(trainData[j][0], trainData[j][1], learningRate);
+
+                if (j + 1 == trainData.length) {
+                    epochLoss = loss;
+                }
+            }
+
+            console.log(`Epoch ${i + 1}, loss: ${epochLoss}`);
+            lastLoss = epochLoss;
+        }
+
+        return lastLoss;
     }
 
     // Builds an untrained network from the number of neurons in each layer
