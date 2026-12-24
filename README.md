@@ -97,7 +97,7 @@ Compila el archivo `test/network.test.ts` de typescript a javascript y lo ejecut
 ```bash
 npm run test:training
 ```
-Compila `test/train.test.ts` y lo ejecuta, en este caso se construye la red neuronal con la función `build` que se explica más adelante y se entrena con las entradas `[1, 1]` y las salidas `[0, 1]` y la función de activación `sigmoid`, con 100 pasadas la pérdida suele ser de alrededor de 0.0025.
+Compila `test/train.test.ts` y lo ejecuta, en este caso se construye la red neuronal con la función `build` que se explica más adelante y se entrena con los datos de la puerta lógica `xor`, con 100,000 pasadas la pérdida suele ser de alrededor de 0.00004.
 
 ## Código
 
@@ -146,14 +146,6 @@ Esta clase es una combinación de las dos anteriores, es la estructura de todas 
 
 Las funciones de esta clase son:
 - `predict` coge los valores de entrada se se ponen en las neuronas de input, ejecuta toda la red con ellos y devuelve los valores que están en el output.
-- `build` crea una nueva red neuronal (sin entrenar) con una función de activación que se va a usar en todas las neuronas (excepto las de input) y la estructura con el formato de:
-```
-[3,     5, 2, 3,    9]
- ↑         ↑        ↑
-número   números  número
-input    hidden   output
-       (opcional)
-```
-El primer y último número siempre serán input y output respectivamente.
+- `build` crea una nueva red neuronal (sin entrenar) se especifica el número de neuronas de entrada y para las siguientes capas se especifica el número de neuronas y la función de activación, como las neuronas de input no se activan nunca, no es necesario especificar una función de activación.
 - `backPropagation` es la función básica que se usa para entrenar la red, se ha explicado ya como funciona.
 - `train` ejecuta la función `backPropagation` muchas veces con todo lo que se le pase para entrenar y devuelve la pérdida después de entrenar.

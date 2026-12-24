@@ -1,6 +1,10 @@
 export type ActivationFunction = "relu" | "leaky relu" | "elu" | "tanh" | "sigmoid" | "softplus" | "silu" | "softsign" | "none";
 export type NeuronType = "input" | "hidden" | "output";
 export type TrainData = Array<Array<Array<number>>>; // [[inputs, outputs], [inputs, outputs], ...]
+export interface LayerData {
+    size: number,
+    activation: ActivationFunction,
+}
 
 export class Neuron {
     connections: Array<Connection>; // Stores the connections forwards (this is the fromNeuron)
@@ -149,24 +153,13 @@ export class NeuralNetwork {
             inputNeurons[i].value = inputs[i];
         }
 
-        let lastNeuron: Neuron = inputNeurons[0];
-
-        while (lastNeuron.neuronType != "output") {
-            for (let i = 0; i < lastNeuron.connections.length; i++) {
-                const neuron = lastNeuron.connections[i].toNeuron;
-                neuron.calculate();
+        for (let i = 1; i < this.layers.length; i++) {
+            for (let j = 0; j < this.layers[i].length; j++) {
+                this.layers[i][j].calculate();
             }
-
-            lastNeuron = lastNeuron.connections[0].toNeuron; // go to next layer
         }
 
-        const outputs: Array<number> = [];
-        for (let i = 0; i < outputNeurons.length; i++) {
-            outputNeurons[i].calculate();
-            outputs.push(outputNeurons[i].value);
-        }
-
-        return outputs;
+        return outputNeurons.map(n => n.value);
     }
 
     // Base training algorithm
@@ -266,21 +259,28 @@ export class NeuralNetwork {
     }
 
     // Builds an untrained network from the number of neurons in each layer
-    static build(activationFunction: ActivationFunction, ...layerStructure: Array<number>) {
-        if (layerStructure.length < 2) {
+    static build(inputSize: number, layerData: Array<LayerData>) {
+        if (layerData.length < 1) {
             throw new Error("[Neural Network Build] there must be at least one layer of input and one of output to be able to build the network");
         }
 
-        const neurons: Array<Array<Neuron>> = [];
+        const neurons: Array<Array<Neuron>> = [[]];
 
         // Generate all of the neurons (none of them are connected yet)
-        for (let i = 0; i < layerStructure.length; i++) {
-            neurons.push([]);
+        for (let i = 0; i < inputSize; i++) {
+            neurons[0].push(new Neuron([], [], 0, "none", "input"));
+        }
 
-            for (let j = 0; j < layerStructure[i]; j++) {
-                const neuron = new Neuron([], [], 0, activationFunction, i == 0 ? "input" : i == layerStructure.length - 1 ? "output" : "hidden");
-                neurons[i].push(neuron);
+        for (let i = 0; i < layerData.length; i++) {
+            const layer: Array<Neuron> = [];
+            const { size, activation } = layerData[i];
+
+            for (let j = 0; j < size; j++) {
+                const neuron = new Neuron([], [], 0, activation, i + 1 == layerData.length ? "output" : "hidden");
+                layer.push(neuron);
             }
+
+            neurons.push(layer);
         }
 
         // Generate connections for each layer

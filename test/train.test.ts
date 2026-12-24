@@ -1,7 +1,19 @@
-import { NeuralNetwork } from "../src/network.js";
+import { NeuralNetwork, type TrainData } from "../src/network.js";
 
-const network = NeuralNetwork.build("sigmoid", 2, 3, 2);
+const network = NeuralNetwork.build(2, [
+    { size: 4, activation: "tanh" },
+    { size: 1, activation: "sigmoid" },
+]);
 
-console.log(network.predict(1, 1));
-network.train([[[1, 1], [0, 1]]], 100, 1);
-console.log(network.predict(1, 1));
+const xor: TrainData = [
+    [[0, 0], [0]],
+    [[0, 1], [1]],
+    [[1, 0], [1]],
+    [[1, 1], [0]],
+];
+
+network.train(xor, 100000, 0.05);
+
+for (const [input, output] of xor) {
+    console.log(`For inputs: (${input}), predicted: ${network.predict(...input)[0].toFixed(4)}, expected: ${output[0]}`);
+}
