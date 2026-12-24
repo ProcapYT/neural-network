@@ -66,7 +66,7 @@ $$
 7. Se actualizan los pesos de todas las conexiones:
 
 $$
-w{new} = w{old} - \eta \cdot gradient
+w_{new} = w_{old} - \eta \cdot gradient
 $$
 
 ## Requerimientos
