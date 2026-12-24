@@ -29,30 +29,42 @@ Para entrenar la red neuronal se usa un algoritmo que se llama `backPropagation`
 
 1. Predice las salidas con la red neuronal que hay ahora mismo usando la función `predict`.
 2. Calcula la pérdida (`loss`) con esta fórmula:
+
 $$
 L = \frac{1}{2}\sum_{i=1}^{n}(t_i - y_i)^2
 $$
+
 3. Se calculan los `delta` de las neuronas de output:
+
 $$
 \delta = (y - t) \cdot f'(z)
 $$
+
 4. Se calculan los bias de las neuronas de output:
+
 $$
 b_{new} = b_{old} - \eta \cdot \delta
 $$
+
 4. Se calculan los gradientes de todas las conexiones conectadas a las neuronas de output multiplicando el delta por el valor de la neurona de la que viene la conexión, es decir, la capa anterior:
+
 $$
 gradient = \delta \cdot z_{from}
 $$
+
 5. Se calculan los deltas de todas las neuronas hidden con una fórmula un poco distinta a la de las de output, se calcula el error como la suma de todas las multiplicaciones del peso por el valor de la siguiente neurona de cada conexión:
+
 $$
 E = \sum_{i=1}^{n}w_i \cdot \delta_{to_i}
 $$
+
 $$
 \delta = E \cdot f'(z)
 $$
+
 6. Se calcula el bias de las neuronas hidden y los gradientes de las conextiones con las mismas fórmulas que las de output.
 7. Se actualizan los pesos de todas las conexiones:
+
 $$
 \omega_{new} = \omega_{old} - \eta \cdot gradient
 $$
