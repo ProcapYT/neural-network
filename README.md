@@ -77,6 +77,10 @@ $$
 f(x) = \frac{x}{1 + e^{-x}}
 $$
 
+$$
+f(x) = x \cdot \sigma(x)
+$$
+
 - Softsign
 
 $$
