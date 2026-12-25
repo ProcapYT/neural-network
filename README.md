@@ -49,7 +49,7 @@ $$
 $$
 f(x) = \begin{cases}
 x & \text{si } x > 0 \\
-e^x-1 & \text{si } x \leq 0
+\alpha(e^x-1) & \text{si } x \leq 0
 \end{cases}
 $$
 
