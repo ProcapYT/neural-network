@@ -23,6 +23,72 @@ $$
 - x -> El valor de la anterior neurona
 - b -> Bias de la neurona
 
+### Funciones de activación
+
+Estas son todas las funciones de activación programadas:
+- ReLU (Rectified Linear Unit)
+
+$$
+f(x) = \begin{cases}
+x & \text{si } x > 0 \\
+0 & \text{si } x \leq 0
+\end{cases}
+$$
+
+- Leaky ReLU
+
+$$
+f(x) = \begin{cases}
+x & \text{si } x > 0 \\
+\alpha x & \text{si } x \leq 0
+\end{cases}
+$$
+
+- ELU (Exponential Linear Unit)
+
+$$
+f(x) = \begin{cases}
+x & \text{si } x > 0 \\
+e^x-1 & \text{si } x \leq 0
+\end{cases}
+$$
+
+- tanh (Tangete Hiperbólica)
+
+$$
+f(x) = \tanh(x)
+$$
+
+- Sigmoid ($\sigma$)
+
+$$
+\sigma(x) = \frac{1}{1+e^{-x}}
+$$
+
+- Softplus
+
+$$
+f(x) = \ln(1 + e^x)
+$$
+
+- SiLU (Sigmoid Linear Unit o Swish)
+
+$$
+f(x) = \frac{x}{1 + e^{-x}}
+$$
+
+- Softsign
+
+$$
+f(x) = \frac{x}{1 + |x|}
+$$
+
+- Lineal (none)
+
+$$
+f(x) = x
+$$
+
 ## Entrenamiento
 
 Para entrenar la red neuronal se usa un algoritmo que se llama `backPropagation`.
