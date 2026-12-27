@@ -160,6 +160,11 @@ npm install
 
 ### Testing
 ```bash
+npm test
+```
+Ejecuta `test/test.ts` este archivo no existe por defecto, este comando es solo para probar lo que quieras
+
+```bash
 npm run test:network
 ```
 Compila el archivo `test/network.test.ts` de typescript a javascript y lo ejecuta, este archivo construye manualmente una red neuronal y la usa, simplemente para testear que los valores que da la red son correctos
@@ -167,7 +172,12 @@ Compila el archivo `test/network.test.ts` de typescript a javascript y lo ejecut
 ```bash
 npm run test:training
 ```
-Compila `test/train.test.ts` y lo ejecuta, en este caso se construye la red neuronal con la función `build` que se explica más adelante y se entrena con los datos de la puerta lógica `xor`, con 100,000 pasadas la pérdida suele ser de alrededor de 0.00004.
+Compila `test/train.test.ts` y lo ejecuta, en este caso se construye la red neuronal con la función `build` que se explica más adelante y se entrena con los datos de la puerta lógica `xor`, con 100,000 pasadas la pérdida suele ser de alrededor de 0.00004. Además guarda el modelo entrenado en `models/xor.json` para que se pueda cargar y reutilizar luego
+
+```bash
+npm run test:vision
+```
+Ejecuta el archivo en `test/vision.test.ts` que entrena un modelo bastante grande con los datos que hay en `data/`, son imágenes en blanco y negro de números del 0 al 9
 
 ## Código
 
@@ -219,3 +229,5 @@ Las funciones de esta clase son:
 - `build` crea una nueva red neuronal (sin entrenar) se especifica el número de neuronas de entrada y para las siguientes capas se especifica el número de neuronas y la función de activación, como las neuronas de input no se activan nunca, no es necesario especificar una función de activación.
 - `backPropagation` es la función básica que se usa para entrenar la red, se ha explicado ya como funciona.
 - `train` ejecuta la función `backPropagation` muchas veces con todo lo que se le pase para entrenar y devuelve la pérdida después de entrenar.
+- `save` guarda el modelo en una carpeta para poder cargarlo luego otra vez cuando sea
+- `load` carga un modelo guardado

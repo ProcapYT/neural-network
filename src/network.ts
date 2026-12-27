@@ -1,3 +1,7 @@
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+
 export type ActivationFunction = "relu" | "leaky relu" | "elu" | "tanh" | "sigmoid" | "softplus" | "silu" | "softsign" | "none";
 export type NeuronType = "input" | "hidden" | "output";
 export type TrainData = Array<Array<Array<number>>>; // [[inputs, outputs], [inputs, outputs], ...]
@@ -6,7 +10,26 @@ export interface LayerData {
     activation: ActivationFunction,
 }
 
+interface ExportNeuron {
+    id: string,
+    layer: number,
+    bias: number,
+    activation: ActivationFunction,
+}
+
+interface ExportConnection {
+    from: string,
+    to: string,
+    weight: number,
+}
+
+export interface ExportNetworkData {
+    neurons: Array<ExportNeuron>
+    connections: Array<ExportConnection>
+}
+
 export class Neuron {
+    id: string;
     connections: Array<Connection>; // Stores the connections forwards (this is the fromNeuron)
     backConnections: Array<Connection>; // Stores the connections backwards (this is the toNeuron)
     bias: number;
@@ -16,7 +39,8 @@ export class Neuron {
     input: number = 0; // Pre activation value
     delta: number = 0; // Shows how much this neuron affects the output
 
-    constructor(connections: Array<Connection>, backConnections: Array<Connection>, bias: number, activationFunction: ActivationFunction, neuronType: NeuronType) {
+    constructor(connections: Array<Connection>, backConnections: Array<Connection>, bias: number, activationFunction: ActivationFunction, neuronType: NeuronType, id: string | undefined = undefined) {
+        this.id = id ?? crypto.randomUUID();
         this.connections = connections;
         this.backConnections = backConnections;
         this.bias = bias;
@@ -244,18 +268,88 @@ export class NeuralNetwork {
             let epochLoss = 0;
 
             for (let j = 0; j < trainData.length; j++) {
-                const loss = this.backPropagation(trainData[j][0], trainData[j][1], learningRate);
-
-                if (j + 1 == trainData.length) {
-                    epochLoss = loss;
-                }
+                epochLoss += this.backPropagation(trainData[j][0], trainData[j][1], learningRate);
             }
+
+            epochLoss /= trainData.length;
 
             console.log(`Epoch ${i + 1}, loss: ${epochLoss}`);
             lastLoss = epochLoss;
         }
 
         return lastLoss;
+    }
+
+    async save(filePath: string): Promise<void> {
+        const exportData: ExportNetworkData = { neurons: [], connections: [] };
+
+        for (let i = 0; i < this.layers.length; i++) {
+            const layer = this.layers[i];
+
+            for (let j = 0; j < layer.length; j++) {
+                const neuron = layer[j];
+                exportData.neurons.push({ id: neuron.id, activation: neuron.activationFunction, bias: neuron.bias, layer: i });
+
+                for (let k = 0; k < neuron.connections.length; k++) {
+                    const conn = neuron.connections[k];
+                    exportData.connections.push({ from: conn.fromNeuron.id, to: conn.toNeuron.id, weight: conn.weight });
+                }
+            }
+        }
+
+        await fs.mkdir(path.dirname(filePath), { recursive: true }); // make sure the path exists before writing the file
+        await fs.writeFile(filePath, JSON.stringify(exportData, null, 4), "utf-8");
+    }
+
+    static async load(filePath: string): Promise<NeuralNetwork> {
+        const rawContent = await fs.readFile(filePath, "utf-8");
+        const data: ExportNetworkData = JSON.parse(rawContent);
+
+        const neurons: Array<Array<Neuron>> = [];
+
+        let maxLayer = 0;
+
+        for (let i = 0; i < data.neurons.length; i++) {
+            if (data.neurons[i].layer > maxLayer) {
+                maxLayer = data.neurons[i].layer;
+            }
+        }
+
+        for (let i = 0; i < maxLayer + 1; i++) {
+            neurons.push([]);
+        }
+
+        for (let i = 0; i < data.neurons.length; i++) {
+            const exportNeuron = data.neurons[i];
+            const layer = exportNeuron.layer;
+            const neuron = new Neuron([], [], exportNeuron.bias, exportNeuron.activation, getTypeFromLayer(layer, maxLayer + 1), exportNeuron.id);
+            neurons[layer].push(neuron);
+        }
+
+        for (let i = 0; i < data.connections.length; i++) {
+            const exportConn = data.connections[i];
+            let fromNeuron = new Neuron([], [], 0, "none", "hidden"); // Initialize a neuron to prevent errors
+            let toNeuron = new Neuron([], [], 0, "none", "hidden");
+
+            // Search for the neurons
+            for (let j = 0; j < neurons.length; j++) {
+                for (let k = 0; k < neurons[j].length; k++) {
+                    const neuron = neurons[j][k];
+
+                    if (neuron.id == exportConn.from) {
+                        fromNeuron = neuron;
+                    } else if (neuron.id == exportConn.to) {
+                        toNeuron = neuron;
+                    }
+                }
+            }
+
+            const conn = new Connection(exportConn.weight, fromNeuron, toNeuron);
+            fromNeuron.connections.push(conn);
+            toNeuron.backConnections.push(conn);
+        }
+
+        return new NeuralNetwork(neurons);
     }
 
     // Builds an untrained network from the number of neurons in each layer
@@ -284,18 +378,21 @@ export class NeuralNetwork {
         }
 
         // Generate connections for each layer
-        for (let i = 0; i < neurons.length; i++) {
-            // Stop the loop on the output neurons
-            if (i == neurons.length - 1) {
-                break;
-            }
-
+        for (let i = 0; i < neurons.length - 1; i++) {
             for (let j = 0; j < neurons[i].length; j++) {
                 const fromNeuron = neurons[i][j];
 
                 for (let k = 0; k < neurons[i + 1].length; k++) {
                     const toNeuron = neurons[i + 1][k];
-                    const weight = Math.random() * 2 - 1;
+
+                    // HE initialization for ReLU, Xavier in any other case
+                    const fanIn = neurons[i].length;
+                    const fanOut = neurons[i + 1].length;
+
+                    const activation = neurons[i + 1][0].activationFunction;
+
+                    const scale = activation == "relu" || activation == "leaky relu" ? Math.sqrt(2 / fanIn) : Math.sqrt(2 / (fanIn + fanOut));
+                    const weight = randomNormal() * scale;
 
                     const conn = new Connection(weight, fromNeuron, toNeuron);
 
@@ -306,5 +403,22 @@ export class NeuralNetwork {
         }
 
         return new NeuralNetwork(neurons);
+    }
+}
+
+function randomNormal(): number {
+    const u = Math.random() || Number.EPSILON;
+    const v = Math.random();
+
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function getTypeFromLayer(layer: number, totalLayers: number): NeuronType {
+    if (layer == 0) {
+        return "input";
+    } else if (layer == totalLayers - 1) {
+        return "output";
+    } else {
+        return "hidden";
     }
 }

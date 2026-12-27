@@ -13,6 +13,7 @@ const xor: TrainData = [
 ];
 
 network.train(xor, 100000, 0.05);
+network.save("models/xor.json");
 
 for (const [input, output] of xor) {
     console.log(`For inputs: (${input}), predicted: ${network.predict(...input)[0].toFixed(4)}, expected: ${output[0]}`);
