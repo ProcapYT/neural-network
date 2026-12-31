@@ -234,7 +234,7 @@ Esta clase es muy simple, solamente representa la conexión entre dos neuronas, 
 
 ### NeuralNetwork
 
-Esta clase es una combinación de las dos anteriores, es la estructura de todas las neuronas conectadas entre sí, solo tiene un valor `layers`, es una lista de dos dimensiones con las neuronas, se vería así en una red con 3 neuronas de input, 5 hidden y 2 de output:
+Esta clase es una combinación de las dos anteriores, es la estructura de todas las neuronas conectadas entre sí, la variable `layers`, es una lista de dos dimensiones con las neuronas, se vería así en una red con 3 neuronas de input, 5 hidden y 2 de output:
 
 ```
 [[x1, x2, x3],
