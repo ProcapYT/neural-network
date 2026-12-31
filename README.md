@@ -177,7 +177,7 @@ Compila `test/train.test.ts` y lo ejecuta, en este caso se construye la red neur
 ```bash
 npm run test:vision
 ```
-Ejecuta el archivo en `test/vision.test.ts` que entrena un modelo bastante grande con los datos que hay en `data/`, son imágenes en blanco y negro de números del 0 al 9
+Ejecuta el archivo en `test/vision.test.ts` que entrena un modelo bastante grande con los datos que hay en `train_data/vision/`, son imágenes en blanco y negro de números del 0 al 9
 
 ### Ejecución
 
