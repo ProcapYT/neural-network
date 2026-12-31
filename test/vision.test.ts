@@ -1,12 +1,13 @@
 import { NeuralNetwork, type TrainData } from "../src/network.js";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { rotateScaleImage } from "../src/utils.js";
 
 interface FileStructure {
     data: Array<number>,
 }
 
-const dataPath = path.join(import.meta.dirname, "..", "data");
+const dataPath = "data/vision";
 
 const trainData: TrainData = [];
 
@@ -17,7 +18,7 @@ for (const filename of await fs.readdir(dataPath)) {
     const output = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     output[Number(filename[0])] = 1;
 
-    for (let i = 0; i < Math.floor((content.data.length - 1) / 784); i++) {
+    for (let i = 0; i < Math.floor(content.data.length / 784); i++) {
         const slice = content.data.slice(i * 784, (i + 1) * 784);
         trainData.push([slice, output]);
     }
@@ -29,5 +30,11 @@ const network = NeuralNetwork.build(784, [
     { size: 10, activation: "sigmoid" }
 ]);
 
-network.train(trainData, 50, 0.01);
+// Rotate and scale the images slightly for better precision
+for (let i = 0; i < 50; i++) {
+    const rotated: TrainData = trainData.map(d => [rotateScaleImage(d[0]), d[1]]);
+    const epochLoss = network.train(rotated, 1, 0.01, true);
+    console.log(`Epoch ${i + 1}, loss: ${epochLoss}`);
+}
+
 network.save("models/vision.json");

@@ -179,9 +179,27 @@ npm run test:vision
 ```
 Ejecuta el archivo en `test/vision.test.ts` que entrena un modelo bastante grande con los datos que hay en `data/`, son imágenes en blanco y negro de números del 0 al 9
 
+### Ejecución
+
+```bash
+npm run upscale "--" --input input_path --vision vision_path --upscale upscale_path
+```
+Este comando utiliza un autoencoder muy simple, primero transforma la imagen de entrada (28x28) que tiene que ser la imagen de un número, en el número en sí, por ejemplo un 7 debería dar este resultado si el modelo fuera perfecto:
+```
+[0, 0, 0, 0, 0, 0, 0, 1, 0, 0]
+ 0  1  2  3  4  5  6  7  8  9
+```
+Luego otro modelo utiliza ese resultado para crear una imagen de 64x64 de ese mismo dígito en la carpeta `output/`, hay imágenes de prueba en `input/`
+
+Los argumentos `--vision` y `--upscale` no son necesarios, si no se especifican el programa utilizará `model/vision.json` y `model/upscale.json` respectivamente. Si alguno de los modelos no existe, el programa automaticamente entrenará uno nuevo y lo pondrá en el directorio especificado.
+
 ## Código
 
-La base del código está en `src/network.ts`, este tiene 3 clases `Neuron`, `Connection` y `NeuralNetwork`.
+El código principal está en `src/`
+
+### `src/network.ts`
+
+Es la base del proyecto, este código tiene 3 clases `Neuron`, `Connection` y `NeuralNetwork`.
 
 ### Neuron
 
@@ -224,10 +242,26 @@ Esta clase es una combinación de las dos anteriores, es la estructura de todas 
 [y1, y2]]
 ```
 
+La variable `parameters` te dice como de grande es la red, por ejemplo, ChatGPT-3 tiene aproximadamente 175 billones. Los modelos de este proyecto son mucho más pequeños, el identificador de números tiene aproximadamente 109 mil
+
 Las funciones de esta clase son:
 - `predict` coge los valores de entrada se se ponen en las neuronas de input, ejecuta toda la red con ellos y devuelve los valores que están en el output.
 - `build` crea una nueva red neuronal (sin entrenar) se especifica el número de neuronas de entrada y para las siguientes capas se especifica el número de neuronas y la función de activación, como las neuronas de input no se activan nunca, no es necesario especificar una función de activación.
 - `backPropagation` es la función básica que se usa para entrenar la red, se ha explicado ya como funciona.
 - `train` ejecuta la función `backPropagation` muchas veces con todo lo que se le pase para entrenar y devuelve la pérdida después de entrenar.
+- `getExportData` devuelve los datos que guarda `save`
+- `loadExportData` carga un modelo como `load` pero en vez de abrir un archivo lo hace con los datos que devuelve `getExportData`
 - `save` guarda el modelo en una carpeta para poder cargarlo luego otra vez cuando sea
 - `load` carga un modelo guardado
+
+### `src/upscale.ts`
+
+Es el archivo que se ejecuta con el comando especificado en el apartado de [Ejecución](#ejecución). Este programa automaticamente entrena dos modelos si no existen, uno se llama `vision` que tarda 25 minutos en entrenarse y pesa 20MB y el otro se llama `upscale` que tarde 5 minutos en entrenarse y pesa 400MB, este segundo modelo es mucho más grande pero tarda menos en entrenarse porque se le pasan muchos menos datos de entrenamiento, a vision se le pasan unos 20MB de datos 50 veces y a upscale se le pasan 150KB 200 veces
+
+### `src/utils.ts`
+
+Este archivo solo contiene funciones útiles para otros archivos, estas funciones son:
+- `getArgv` que devuelve lo que haya después de una clave en un comando, por ejemplo si el comando es `npm test "--" --input input/test.png` y pides "--input" devolverá "input/test.png"
+- `exists` simplemente mira si un archivo o una carpeta existe, intenta accederlo y si da error es porque no está ahí
+- `formatNumber` formatea números grandes para que sean más comodos y fáciles de leer, por ejemplo 2219567 pasaría a ser 2.2M
+- `rotateScaleImage` esta se usa mayormente para entrenar el modelo de vision, esta función rota y escala un poco una imagen para el modelo se acostumbre a números un poco distintos y sea más preciso

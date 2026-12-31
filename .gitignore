@@ -3,5 +3,6 @@ test_dist/
 dist/
 .vscode/
 models/
+output/
 test/test.ts
 package-lock.json

@@ -6,11 +6,16 @@
     "test": "tsc -p tsconfig.test.json && node test_dist/test/test.js",
     "test:training": "tsc -p tsconfig.test.json && node test_dist/test/train.test.js",
     "test:network": "tsc -p tsconfig.test.json && node test_dist/test/network.test.js",
-    "test:vision": "tsc -p tsconfig.test.json && node test_dist/test/vision.test.js"
+    "test:vision": "tsc -p tsconfig.test.json && node test_dist/test/vision.test.js",
+    "upscale": "tsc -p tsconfig.upscale.json && node dist/src/upscale.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "pngjs": "^7.0.0"
   }
 }

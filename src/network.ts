@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { formatNumber } from "./utils.js";
 
 export type ActivationFunction = "relu" | "leaky relu" | "elu" | "tanh" | "sigmoid" | "softplus" | "silu" | "softsign" | "none";
 export type NeuronType = "input" | "hidden" | "output";
@@ -151,9 +152,17 @@ export class Connection {
 
 export class NeuralNetwork {
     layers: Array<Array<Neuron>>;
+    parameters: number;
 
     constructor(layers: Array<Array<Neuron>>) {
         this.layers = layers;
+        this.parameters = 0;
+
+        for (let i = 0; i < layers.length - 1; i++) {
+            const neurons = layers[i].length;
+            const nextNeurons = layers[i + 1].length;
+            this.parameters += neurons * nextNeurons + nextNeurons;
+        }
     }
 
     // Runs the entire network and returns an array with the output values in order
@@ -261,26 +270,36 @@ export class NeuralNetwork {
         return loss;
     }
 
-    train(trainData: TrainData, epochs: number, learningRate: number = 0.1) {
+    train(trainData: TrainData, epochs: number, learningRate: number = 0.1, quiet: boolean = false) {
         let lastLoss = 0;
 
         for (let i = 0; i < epochs; i++) {
             let epochLoss = 0;
 
-            for (let j = 0; j < trainData.length; j++) {
-                epochLoss += this.backPropagation(trainData[j][0], trainData[j][1], learningRate);
+            // Shuffle the data
+            const shuffled = [...trainData];
+            for (let j = shuffled.length - 1; j >= 0; j--) {
+                const k = Math.floor(Math.random() * (j + 1));
+                [shuffled[j], shuffled[k]] = [shuffled[k], shuffled[j]];
             }
 
-            epochLoss /= trainData.length;
+            for (let j = 0; j < shuffled.length; j++) {
+                epochLoss += this.backPropagation(shuffled[j][0], shuffled[j][1], learningRate);
+            }
 
-            console.log(`Epoch ${i + 1}, loss: ${epochLoss}`);
+            epochLoss /= shuffled.length;
+
+            if (!quiet) {
+                console.log(`Epoch ${i + 1}, loss: ${epochLoss}`);
+            }
+            
             lastLoss = epochLoss;
         }
 
         return lastLoss;
     }
 
-    async save(filePath: string): Promise<void> {
+    getExportData(): ExportNetworkData {
         const exportData: ExportNetworkData = { neurons: [], connections: [] };
 
         for (let i = 0; i < this.layers.length; i++) {
@@ -297,15 +316,20 @@ export class NeuralNetwork {
             }
         }
 
-        await fs.mkdir(path.dirname(filePath), { recursive: true }); // make sure the path exists before writing the file
-        await fs.writeFile(filePath, JSON.stringify(exportData, null, 4), "utf-8");
+        return exportData;
     }
 
-    static async load(filePath: string): Promise<NeuralNetwork> {
-        const rawContent = await fs.readFile(filePath, "utf-8");
-        const data: ExportNetworkData = JSON.parse(rawContent);
+    async save(filePath: string): Promise<void> {
+        const exportData = this.getExportData();
+        await fs.mkdir(path.dirname(filePath), { recursive: true }); // make sure the path exists before writing the file
+        await fs.writeFile(filePath, JSON.stringify(exportData, null, 4), "utf-8");
 
+        console.log(`Saved model ${path.basename(filePath)} (${formatNumber(this.parameters)} parameters)`);
+    }
+
+    static loadExportData(data: ExportNetworkData): NeuralNetwork {
         const neurons: Array<Array<Neuron>> = [];
+        const neuronIds = new Map<string, Neuron>();
 
         let maxLayer = 0;
 
@@ -324,25 +348,13 @@ export class NeuralNetwork {
             const layer = exportNeuron.layer;
             const neuron = new Neuron([], [], exportNeuron.bias, exportNeuron.activation, getTypeFromLayer(layer, maxLayer + 1), exportNeuron.id);
             neurons[layer].push(neuron);
+            neuronIds.set(exportNeuron.id, neuron);
         }
 
         for (let i = 0; i < data.connections.length; i++) {
             const exportConn = data.connections[i];
-            let fromNeuron = new Neuron([], [], 0, "none", "hidden"); // Initialize a neuron to prevent errors
-            let toNeuron = new Neuron([], [], 0, "none", "hidden");
-
-            // Search for the neurons
-            for (let j = 0; j < neurons.length; j++) {
-                for (let k = 0; k < neurons[j].length; k++) {
-                    const neuron = neurons[j][k];
-
-                    if (neuron.id == exportConn.from) {
-                        fromNeuron = neuron;
-                    } else if (neuron.id == exportConn.to) {
-                        toNeuron = neuron;
-                    }
-                }
-            }
+            let fromNeuron = neuronIds.get(exportConn.from) ?? new Neuron([], [], 0, "none", "hidden");
+            let toNeuron = neuronIds.get(exportConn.to) ?? new Neuron([], [], 0, "none", "hidden");
 
             const conn = new Connection(exportConn.weight, fromNeuron, toNeuron);
             fromNeuron.connections.push(conn);
@@ -350,6 +362,15 @@ export class NeuralNetwork {
         }
 
         return new NeuralNetwork(neurons);
+    }
+
+    static async load(filePath: string): Promise<NeuralNetwork> {
+        const rawContent = await fs.readFile(filePath, "utf-8");
+        const data: ExportNetworkData = JSON.parse(rawContent);
+        const network = this.loadExportData(data);
+
+        console.log(`Loaded model ${path.basename(filePath)} (${formatNumber(network.parameters)} parameters)`);
+        return network;
     }
 
     // Builds an untrained network from the number of neurons in each layer
@@ -402,7 +423,9 @@ export class NeuralNetwork {
             }
         }
 
-        return new NeuralNetwork(neurons);
+        const network = new NeuralNetwork(neurons);
+        console.log(`Built new model (${formatNumber(network.parameters)} parameters)`);
+        return network;
     }
 }
 

@@ -46,4 +46,4 @@ y2.backConnections = [h1y2, h2y2, h3y2];
 
 // build the neural network
 const network = new NeuralNetwork([[x1, x2], [h1, h2, h3], [y1, y2]]);
-console.log(network.predict(1, 1));
+console.log(network.predict(1, 1)); // should give [0.73997, 0.65477]
